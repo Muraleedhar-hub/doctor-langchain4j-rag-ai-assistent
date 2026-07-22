@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Doctor AI Assistant</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --accent: #2563eb;
+    --accent-light: #e8efff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    background: var(--accent);
+    color: white;
+    padding: 16px 24px;
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .layout {
+    display: flex;
+    height: calc(100vh - 60px);
+  }
+  .directory {
+    width: 340px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .directory h3 { margin-top: 0; font-size: 14px; color: var(--muted); text-transform: uppercase; }
+  .doctor-card {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+  }
+  .doctor-card img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .doctor-card .name { font-weight: 600; font-size: 14px; }
+  .doctor-card .meta { font-size: 12px; color: var(--muted); }
+
+  .chat-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .msg {
+    max-width: 65%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    line-height: 1.4;
+    font-size: 14px;
+    white-space: pre-wrap;
+  }
+  .msg.user { align-self: flex-end; background: var(--accent); color: white; border-bottom-right-radius: 2px; }
+  .msg.bot { align-self: flex-start; background: var(--accent-light); color: var(--text); border-bottom-left-radius: 2px; }
+  .msg.pending { opacity: 0.6; font-style: italic; }
+
+  .input-bar {
+    display: flex;
+    gap: 8px;
+    padding: 16px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .input-bar input {
+    flex: 1;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .input-bar button {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .input-bar button:disabled { opacity: 0.5; cursor: default; }
+</style>
+</head>
+<body>
+
+<header>🩺 Doctor AI Assistant</header>
+
+<div class="layout">
+  <div class="directory">
+    <h3>Doctor Directory</h3>
+    <div id="doctorList">Loading...</div>
+  </div>
+
+  <div class="chat-panel">
+    <div class="messages" id="messages">
+      <div class="msg bot">Hi! Ask me things like "Find a cardiologist in Texas" or "Who has the highest rated pediatrician in California?"</div>
+    </div>
+    <div class="input-bar">
+      <input id="messageInput" type="text" placeholder="Ask about a doctor, specialty, or location..." />
+      <button id="sendBtn">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const sessionId = "session-" + Math.random().toString(36).slice(2);
+
+  async function loadDoctors() {
+    const res = await fetch("/api/doctors");
+    const doctors = await res.json();
+    const list = document.getElementById("doctorList");
+    list.innerHTML = "";
+    doctors.forEach(d => {
+      const card = document.createElement("div");
+      card.className = "doctor-card";
+      card.innerHTML = `
+        <img src="${d.imageUrl}" alt="${d.firstName}" onerror="this.style.display='none'">
+        <div>
+          <div class="name">Dr. ${d.firstName} ${d.lastName}</div>
+          <div class="meta">${d.specialty} · ${d.city}, ${d.state}</div>
+          <div class="meta">⭐ ${d.rating} · ${d.yearsOfExperience} yrs</div>
+        </div>`;
+      list.appendChild(card);
+    });
+  }
+
+  function addMessage(text, sender) {
+    const messages = document.getElementById("messages");
+    const div = document.createElement("div");
+    div.className = "msg " + sender;
+    div.textContent = text;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+    return div;
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById("messageInput");
+    const btn = document.getElementById("sendBtn");
+    const text = input.value.trim();
+    if (!text) return;
+
+    addMessage(text, "user");
+    input.value = "";
+    btn.disabled = true;
+    const pending = addMessage("Thinking...", "bot pending");
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, message: text })
+      });
+      const data = await res.json();
+      pending.textContent = data.reply;
+      pending.classList.remove("pending");
+    } catch (e) {
+      pending.textContent = "Sorry, something went wrong reaching the assistant.";
+      pending.classList.remove("pending");
+    } finally {
+      btn.disabled = false;
+      input.focus();
+    }
+  }
+
+  document.getElementById("sendBtn").addEventListener("click", sendMessage);
+  document.getElementById("messageInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") sendMessage();
+  });
+
+  loadDoctors();
+</script>
+
+</body>
+</html>

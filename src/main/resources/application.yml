@@ -1,0 +1,36 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: doctor-ai-assistant
+
+  datasource:
+    url: jdbc:h2:file:./data/doctordb;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    database-platform: org.hibernate.dialect.H2Dialect
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+# Ollama must be running locally with these models pulled:
+#   ollama pull llama3.1
+#   ollama pull nomic-embed-text
+ollama:
+  base-url: http://localhost:11434
+  chat-model: llama3.1
+  embedding-model: nomic-embed-text
+
+logging:
+  level:
+    com.doctorai.assistant: INFO
+    dev.langchain4j: INFO
