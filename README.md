@@ -1,6 +1,8 @@
 # Doctor AI Assistant
 
-A Spring Boot RAG application over doctor profiles, built with:
+A Spring Boot LangChain4j, RAG, Ollama, MCP application over doctor profiles, built with:
+
+<img width="1911" height="910" alt="image" src="https://github.com/user-attachments/assets/5bd46f2a-0d23-4690-80f5-e6a9b43b3e76" />
 
 - **Java 21** + **Maven**
 - **langchain4j** (declarative AI Service + RAG: content retriever + embedding store)
